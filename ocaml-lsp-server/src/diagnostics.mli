@@ -20,15 +20,16 @@ module Dune : sig
   val gen : Pid.t -> t
 end
 
-val set
-  :  t
-  -> [ `Dune of Dune.t * Drpc.Diagnostic.Id.t * Uri.t * Diagnostic.t
-     | `Merlin of Uri.t * Diagnostic.t list
-     ]
-  -> unit
-
-val remove : t -> [ `Dune of Dune.t * Drpc.Diagnostic.Id.t | `Merlin of Uri.t ] -> unit
+val set : t -> [ `Dune of Dune.t * Drpc.Diagnostic.Id.t * Uri.t * Diagnostic.t ] -> unit
+val remove : t -> [ `Dune of Dune.t * Drpc.Diagnostic.Id.t ] -> unit
 val disconnect : t -> Dune.t -> unit
+
+(** Call when the client opens or changes a document. *)
+val document_updated : t -> Document.t -> unit
+
+(** Call when the client closes a document. Forgets its merlin diagnostics, so the next
+    [send] clears them in the client. *)
+val document_closed : t -> Uri.t -> unit
 
 val tags_of_message
   :  t
@@ -36,7 +37,11 @@ val tags_of_message
   -> string
   -> DiagnosticTag.t list option
 
-val merlin_diagnostics : t -> Document.Merlin.t -> unit Fiber.t
+(** Computes merlin diagnostics for [doc]'s current text and publishes them, unless [doc]
+    is edited, closed or reopened meanwhile. Does nothing for documents the client didn't
+    open, as their diagnostics would be dropped. *)
+val update_merlin_diagnostics : t -> Document.t -> unit Fiber.t
+
 val set_report_dune_diagnostics : t -> report_dune_diagnostics:bool -> unit Fiber.t
 val set_shorten_merlin_diagnostics : t -> shorten_merlin_diagnostics:bool -> unit Fiber.t
 

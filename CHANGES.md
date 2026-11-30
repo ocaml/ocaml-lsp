@@ -1,3 +1,12 @@
+# Unreleased
+
+## Fixes
+
+- Never publish stale merlin diagnostics: results computed for an older version of a
+  document, or finishing after it was closed or reopened, or after a more recent
+  computation for the same version, are dropped. Diagnostics now carry the version they
+  were computed from for clients that advertise `publishDiagnostics.versionSupport`.
+
 # 1.28.1
 
 ## Features

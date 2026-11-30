@@ -198,46 +198,24 @@ let initialize_info (client_capabilities : ClientCapabilities.t) : InitializeRes
   InitializeResult.create ~capabilities ~serverInfo ()
 ;;
 
-let ocamlmerlin_reason = "ocamlmerlin-reason"
-
-let set_diagnostics detached diagnostics doc =
-  let uri = Document.uri doc in
+(** Once [doc] has had no edits for the configured delay, computes merlin diagnostics for
+    the document then at its uri and publishes them through [Diagnostics], which drops
+    them if the document is edited, closed or reopened in the meantime. *)
+let set_diagnostics (state : State.t) doc =
   match Document.kind doc with
   | `Other -> Fiber.return ()
   | `Merlin merlin ->
-    let async send =
-      let+ () =
-        task_if_running detached ~f:(fun () ->
-          let timer = Document.Merlin.timer merlin in
-          let* () = Lev_fiber.Timer.Wheel.cancel timer in
-          let* () = Lev_fiber.Timer.Wheel.reset timer in
-          let* res = Lev_fiber.Timer.Wheel.await timer in
-          match res with
-          | `Cancelled -> Fiber.return ()
-          | `Ok -> send ())
-      in
-      ()
-    in
-    (match Document.syntax doc with
-     | Dune | Cram | Menhir | Ocamllex -> Fiber.return ()
-     | Reason when Option.is_none (Bin.which ocamlmerlin_reason) ->
-       let no_reason_merlin =
-         let message =
-           `String
-             (sprintf "Could not detect %s. Please install reason" ocamlmerlin_reason)
-         in
-         Diagnostic.create
-           ~source:Diagnostics.ocamllsp_source
-           ~range:Range.first_line
-           ~message
-           ()
-       in
-       Diagnostics.set diagnostics (`Merlin (uri, [ no_reason_merlin ]));
-       async (fun () -> Diagnostics.send diagnostics (`One uri))
-     | Reason | Ocaml | Mlx ->
-       async (fun () ->
-         let* () = Diagnostics.merlin_diagnostics diagnostics merlin in
-         Diagnostics.send diagnostics (`One uri)))
+    task_if_running state.detached ~f:(fun () ->
+      let timer = Document.Merlin.timer merlin in
+      let* () = Lev_fiber.Timer.Wheel.cancel timer in
+      let* () = Lev_fiber.Timer.Wheel.reset timer in
+      let* res = Lev_fiber.Timer.Wheel.await timer in
+      match res with
+      | `Cancelled -> Fiber.return ()
+      | `Ok ->
+        (match Document_store.get_opt state.store (Document.uri doc) with
+         | None -> Fiber.return ()
+         | Some doc -> Diagnostics.update_merlin_diagnostics (State.diagnostics state) doc))
 ;;
 
 let register_dune_and_cram_text_document_sync server (capabilities : ClientCapabilities.t)
@@ -858,11 +836,12 @@ let on_notification server (notification : Client_notification.t) : State.t Fibe
         params
     in
     let* () = Document_store.open_document store doc in
-    let+ () = set_diagnostics state.detached (State.diagnostics state) doc in
+    Diagnostics.document_updated (State.diagnostics state) doc;
+    let+ () = set_diagnostics state doc in
     state
   | TextDocumentDidClose { textDocument = { uri } } ->
     let+ () =
-      Diagnostics.remove (State.diagnostics state) (`Merlin uri);
+      Diagnostics.document_closed (State.diagnostics state) uri;
       let* () = Document_store.close_document store uri in
       task_if_running state.detached ~f:(fun () ->
         Diagnostics.send (State.diagnostics state) (`One uri))
@@ -873,7 +852,8 @@ let on_notification server (notification : Client_notification.t) : State.t Fibe
       Document_store.change_document store uri ~f:(fun prev_doc ->
         Document.update_text ~version prev_doc contentChanges)
     in
-    let+ () = set_diagnostics state.detached (State.diagnostics state) doc in
+    Diagnostics.document_updated (State.diagnostics state) doc;
+    let+ () = set_diagnostics state doc in
     state
   | CancelRequest _ -> Fiber.return state
   | ChangeConfiguration req ->
@@ -898,13 +878,7 @@ let on_notification server (notification : Client_notification.t) : State.t Fibe
       else
         let* () =
           Document_store.parallel_iter store ~f:(fun doc ->
-            match Document.kind doc, Document.syntax doc with
-            | `Other, _ -> Fiber.return ()
-            | `Merlin _, Reason when Option.is_none (Bin.which ocamlmerlin_reason) ->
-              Fiber.return ()
-            | `Merlin merlin, (Reason | Ocaml | Mlx) ->
-              Diagnostics.merlin_diagnostics diagnostics merlin
-            | `Merlin _, (Dune | Cram | Menhir | Ocamllex) -> assert false)
+            Diagnostics.update_merlin_diagnostics diagnostics doc)
         in
         Diagnostics.send diagnostics `All
     in
@@ -917,7 +891,7 @@ let on_notification server (notification : Client_notification.t) : State.t Fibe
         @@ fun () -> Log.msg "saved document is not in the store" []);
        Fiber.return state
      | Some doc ->
-       let+ () = set_diagnostics state.detached (State.diagnostics state) doc in
+       let+ () = set_diagnostics state doc in
        state)
   | ChangeWorkspaceFolders change ->
     let state =
