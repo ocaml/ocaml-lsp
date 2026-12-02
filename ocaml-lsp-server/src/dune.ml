@@ -198,6 +198,27 @@ type config =
   ; trace : message:(unit -> string) -> verbose:(unit -> string) -> unit Fiber.t
   }
 
+(** Calls [f] on each update from [next] until it returns [None]. If [f] raises, calls
+    [on_error] and carries on with the next update, so that a bug handling one update
+    doesn't disconnect us from dune. *)
+let iter_updates ~next ~f ~on_error =
+  Fiber.repeat_while ~init:() ~f:(fun () ->
+    let* update = next () in
+    match update with
+    | None -> Fiber.return None
+    | Some update ->
+      let+ result = Fiber.collect_errors (fun () -> f update) in
+      (match result with
+       | Ok () -> ()
+       | Error exns -> on_error exns);
+      Some ())
+;;
+
+let log_callback_errors ~what exns =
+  List.iter exns ~f:(fun exn ->
+    Format.eprintf "%s: %a@." what Exn_with_backtrace.pp_uncaught exn)
+;;
+
 module Instance : sig
   type t
 
@@ -380,26 +401,22 @@ end = struct
     match res with
     | Error v -> raise (Drpc.Version_error.E v)
     | Ok poll ->
-      Fiber.repeat_while ~init:() ~f:(fun () ->
-        let* res = Client.Stream.next poll in
-        match res with
-        | None -> Fiber.return None
-        | Some p ->
+      iter_updates
+        ~next:(fun () -> Client.Stream.next poll)
+        ~on_error:(log_callback_errors ~what:"dune progress callback raised")
+        ~f:(fun p ->
           let* () = trace_progress trace source p in
-          let+ () =
-            Fiber.fork_and_join_unit
-              (fun () -> Progress.build_progress progress p)
-              (fun () ->
-                 match p with
-                 | Failed | Interrupted | Success ->
-                   let* () =
-                     Document_store.parallel_iter document_store ~f:(fun doc ->
-                       Diagnostics.update_merlin_diagnostics diagnostics doc)
-                   in
-                   Diagnostics.send diagnostics `All
-                 | _ -> Fiber.return ())
-          in
-          Some ())
+          Fiber.fork_and_join_unit
+            (fun () -> Progress.build_progress progress p)
+            (fun () ->
+               match p with
+               | Failed | Interrupted | Success ->
+                 let* () =
+                   Document_store.parallel_iter document_store ~f:(fun doc ->
+                     Diagnostics.update_merlin_diagnostics diagnostics doc)
+                 in
+                 Diagnostics.send diagnostics `All
+               | _ -> Fiber.return ()))
   ;;
 
   let diagnostic_loop t client config (running : running) diagnostics =
@@ -443,11 +460,10 @@ end = struct
     match res with
     | Error v -> raise (Drpc.Version_error.E v)
     | Ok poll ->
-      Fiber.repeat_while ~init:() ~f:(fun () ->
-        let* res = Client.Stream.next poll in
-        match res with
-        | None -> Fiber.return None
-        | Some p ->
+      iter_updates
+        ~next:(fun () -> Client.Stream.next poll)
+        ~on_error:(log_callback_errors ~what:"dune diagnostics callback raised")
+        ~f:(fun p ->
           let promotions, add, remove = send_diagnostics p in
           let uris =
             List.rev_map ~f:(fun promotion ->
@@ -455,14 +471,11 @@ end = struct
           in
           running.promotions <- promotions;
           let* () = Diagnostics.send diagnostics `All in
-          let+ () =
-            Fiber.fork_and_join_unit
-              (fun () ->
-                 Document_store.unregister_promotions config.document_store (uris remove))
-              (fun () ->
-                 Document_store.register_promotions config.document_store (uris add))
-          in
-          Some ())
+          Fiber.fork_and_join_unit
+            (fun () ->
+               Document_store.unregister_promotions config.document_store (uris remove))
+            (fun () ->
+               Document_store.register_promotions config.document_store (uris add)))
   ;;
 
   let stop t =
@@ -1085,4 +1098,5 @@ let for_doc t doc =
 
 module For_tests = struct
   let run_with_cleanup = run_with_cleanup
+  let iter_updates = iter_updates
 end

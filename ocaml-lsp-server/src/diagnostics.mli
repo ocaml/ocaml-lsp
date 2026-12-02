@@ -39,7 +39,8 @@ val tags_of_message
 
 (** Computes merlin diagnostics for [doc]'s current text and publishes them, unless [doc]
     is edited, closed or reopened meanwhile. Does nothing for documents the client didn't
-    open, as their diagnostics would be dropped. *)
+    open, as their diagnostics would be dropped. If the computation raises, the exception
+    is logged and published as an error diagnostic on the first line instead. *)
 val update_merlin_diagnostics : t -> Document.t -> unit Fiber.t
 
 val set_report_dune_diagnostics : t -> report_dune_diagnostics:bool -> unit Fiber.t

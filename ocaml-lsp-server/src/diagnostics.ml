@@ -412,11 +412,15 @@ let error_to_diagnostics ~diagnostics ~merlin error =
     ()
 ;;
 
+let uri_of_merlin merlin = Document.Merlin.to_doc merlin |> Document.uri |> Uri.to_string
+
+(** Get merlin diagnostics for a single file, and the exception the errors query raised,
+    if any, which is then reported as one of the diagnostics. *)
 let compute_merlin_diagnostics diagnostics merlin =
   let source = Document.Merlin.source merlin in
   let create_diagnostic = Diagnostic.create ~source:ocamllsp_source in
   let open Fiber.O in
-  let+ all_diagnostics =
+  let+ merlin_diagnostics, query_exn =
     let command =
       Query_protocol.Errors { lexing = true; parsing = true; typing = true }
     in
@@ -429,7 +433,26 @@ let compute_merlin_diagnostics diagnostics merlin =
                "%s.\nHint: install the following packages: merlin-extend, reason"
                error)
         in
-        [ create_diagnostic ~range:Range.first_line ~message () ]
+        [ create_diagnostic ~range:Range.first_line ~message () ], None
+      | exception exn ->
+        (* E.g. the compiler failing to load a dependency's interface, or an assertion
+           failure while typechecking: report it, using the compiler's error printer if
+           it knows the exception. *)
+        let diagnostic =
+          match Loc.error_of_exn exn with
+          | Some (`Ok error) -> error_to_diagnostics ~diagnostics ~merlin error
+          | None | Some `Already_displayed ->
+            create_diagnostic
+              ~range:Range.first_line
+              ~severity:DiagnosticSeverity.Error
+              ~message:
+                (`String
+                    (sprintf
+                       "Merlin raised an exception while checking this file:\n%s"
+                       (Printexc.to_string exn)))
+              ()
+        in
+        [ diagnostic ], Some exn
       | errors ->
         let merlin_diagnostics =
           List.rev_map errors ~f:(error_to_diagnostics ~diagnostics ~merlin)
@@ -452,11 +475,18 @@ let compute_merlin_diagnostics diagnostics merlin =
               ())
         in
         (* Can we use [List.merge] instead? *)
-        List.rev_append holes_as_err_diags merlin_diagnostics
-        |> List.sort ~compare:(fun (d1 : Diagnostic.t) (d2 : Diagnostic.t) ->
-          Range.compare d1.range d2.range))
+        ( List.rev_append holes_as_err_diags merlin_diagnostics
+          |> List.sort ~compare:(fun (d1 : Diagnostic.t) (d2 : Diagnostic.t) ->
+            Range.compare d1.range d2.range)
+        , None ))
   in
-  all_diagnostics
+  (* Logged here rather than in the query, which runs in merlin's thread. *)
+  Option.iter query_exn ~f:(fun exn ->
+    Format.eprintf
+      "merlin errors query raised for %s: %s@."
+      (uri_of_merlin merlin)
+      (Printexc.to_string exn));
+  merlin_diagnostics
 ;;
 
 let ocamlmerlin_reason = "ocamlmerlin-reason"
@@ -496,7 +526,36 @@ let update_merlin_diagnostics t doc =
        (* Computation tracker being [None] means diagnostics would be dropped anyway *)
        Fiber.return ()
      | Some computation_tracker ->
-       let* diagnostics = query () in
+       let* diagnostics =
+         let+ result = Fiber.collect_errors query in
+         match result with
+         | Ok diagnostics -> diagnostics
+         | Error exns ->
+           (* Report the failure on the first line, replacing the diagnostics for older
+              text, so that it is visible to the user. *)
+           List.iter exns ~f:(fun exn ->
+             Format.eprintf
+               "failed to compute merlin diagnostics for %s: %a@."
+               (Uri.to_string uri)
+               Exn_with_backtrace.pp_uncaught
+               exn);
+           let exns =
+             List.map exns ~f:(fun (exn : Exn_with_backtrace.t) ->
+               Printexc.to_string exn.exn)
+             |> String.concat ~sep:"\n"
+           in
+           [ Diagnostic.create
+               ~source:ocamllsp_source
+               ~range:Range.first_line
+               ~severity:DiagnosticSeverity.Error
+               ~message:
+                 (`String
+                     (sprintf
+                        "Merlin raised an exception while computing diagnostics: %s"
+                        exns))
+               ()
+           ]
+       in
        (match
           Diagnostics_publisher.get_computation_decision t.publisher computation_tracker
         with

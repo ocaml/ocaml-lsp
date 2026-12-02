@@ -200,7 +200,8 @@ let initialize_info (client_capabilities : ClientCapabilities.t) : InitializeRes
 
 (** Once [doc] has had no edits for the configured delay, computes merlin diagnostics for
     the document then at its uri and publishes them through [Diagnostics], which drops
-    them if the document is edited, closed or reopened in the meantime. *)
+    them if the document is edited, closed or reopened in the meantime. If the computation
+    raises, publishes the error as a diagnostic instead. *)
 let set_diagnostics (state : State.t) doc =
   match Document.kind doc with
   | `Other -> Fiber.return ()
