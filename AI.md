@@ -1,3 +1,7 @@
+These guidelines are a slightly updated and context adjusted version of the ones
+enforced by the OCaml compiler maintainers, at revision
+[700894c](https://github.com/ocaml/ocaml/blob/a065f409676e3abccc57dd8a317c4cfdcca61ca7/AI.md).
+
 ## Guidelines relevant to AI-assisted contributions
 
 Tools using AI are increasingly used to produce text and code, but verifying the
@@ -22,8 +26,7 @@ a direct counterpart, with entirely human-produced content.
    (whether human- or AI-authored) should strive to conserve it.
 
 5. When you submit code, however it was written, you take responsibility for
-   its provenance.  You will need to sign the OCaml contributor licence
-   agreement (CLA) for any significant contribution.
+   its provenance.
 
 6. The following are never acceptable as contributions: low-effort productions
    of code that contributors do not understand; plagiarised works; hallucinated
