@@ -126,6 +126,17 @@ end
 val kind : t -> [ `Merlin of Merlin.t | `Other ]
 val merlin_exn : t -> Merlin.t
 val version : t -> int
+
+(** Identifies the didOpen a document comes from: a closed and reopened document gets a
+    new one, even if its uri, version and text are the same. Edits preserve it. *)
+module Open_id : sig
+  type t
+
+  val create : unit -> t
+  val equal : t -> t -> bool
+end
+
+val open_id : t -> Open_id.t
 val update_text : ?version:int -> t -> TextDocumentContentChangeEvent.t list -> t
 val close : t -> unit Fiber.t
 val text_document : t -> Text_document.t
