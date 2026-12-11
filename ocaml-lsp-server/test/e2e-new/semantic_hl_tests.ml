@@ -1323,6 +1323,40 @@ let prefixed = ~!1
     |}]
 ;;
 
+let%expect_test "binding operators in let-syntax" =
+  test_semantic_tokens_full
+  @@ String.strip
+       {|
+let ( let* ) x f = Option.bind x f
+let ( let+ ) x f = Option.map f x
+let ( and+ ) x y = Option.bind x (fun x -> Option.map (fun y -> x, y) y)
+
+let five =
+  let* five = Some 5 in
+  Some (five * 2)
+
+let pair =
+  let+ x = Some 1
+  and+ y = Some 2 in
+  x + y
+      |};
+  [%expect
+    {|
+    let ( <operator|definition-0>let*</0> ) <parameter|-1>x</1> <parameter|-2>f</2> = <namespace|-3>Option</3>.<function|-4>bind</4> <parameter|-5>x</5> <parameter|-6>f</6>
+    let ( <operator|definition-7>let+</7> ) <parameter|-8>x</8> <parameter|-9>f</9> = <namespace|-10>Option</10>.<function|-11>map</11> <parameter|-12>f</12> <parameter|-13>x</13>
+    let ( <operator|definition-14>and+</14> ) <parameter|-15>x</15> <parameter|-16>y</16> = <namespace|-17>Option</17>.<function|-18>bind</18> <parameter|-19>x</19> (fun <parameter|-20>x</20> -> <namespace|-21>Option</21>.<function|-22>map</22> (fun <parameter|-23>y</23> -> <parameter|-24>x</24>, <parameter|-25>y</25>) <parameter|-26>y</26>)
+
+    let <variable|-27>five</27> =
+      <operator|-28>let*</28> <variable|-29>five</29> = <enumMember|-30>Some</30> <number|-31>5</31> in
+      <enumMember|-32>Some</32> (<variable|-33>five</33> <operator|-34>*</34> <number|-35>2</35>)
+
+    let <variable|-36>pair</36> =
+      <operator|-37>let+</37> <variable|-38>x</38> = <enumMember|-39>Some</39> <number|-40>1</40>
+      <operator|-41>and+</41> <variable|-42>y</42> = <enumMember|-43>Some</43> <number|-44>2</44> in
+      <variable|-45>x</45> <operator|-46>+</46> <variable|-47>y</47>
+    |}]
+;;
+
 let%expect_test "function parameters" =
   test_semantic_tokens_full
   @@ String.strip
