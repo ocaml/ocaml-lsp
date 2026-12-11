@@ -1,3 +1,11 @@
+# Unreleased
+
+## Fixes
+
+- Stop emitting `operator` semantic tokens for binding operators such as `let*`
+  and `and+` in let-syntax, so that clients highlight them as keywords again.
+  (#2257, fixes #2238, @KushagraGupta02)
+
 # 1.28.1
 
 ## Features
