@@ -903,12 +903,10 @@ end = struct
       | Pexp_letop { let_; ands; body } ->
         List.iter
           (let_ :: ands)
-          ~f:(fun { Parsetree.pbop_op; pbop_pat; pbop_exp; pbop_loc = _ } ->
-            add_name_token
-              pbop_op.loc
-              pbop_op.txt
-              (Token_type.of_builtin Operator)
-              Token_modifiers_set.empty;
+          ~f:(fun { Parsetree.pbop_op = _; pbop_pat; pbop_exp; pbop_loc = _ } ->
+            (* The binding operator ([let*], [and+], ...) is part of the
+               let-syntax. We emit no token for it so that clients keep
+               highlighting it as a keyword. *)
             self.pat self pbop_pat;
             if
               Loc.compare pbop_pat.ppat_loc pbop_exp.pexp_loc

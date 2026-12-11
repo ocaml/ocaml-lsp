@@ -1312,14 +1312,14 @@ let prefixed = ~!1
       | _ -> <enumMember|-35>None</35>
 
     let <variable|-36>binding</36> =
-      <operator|-37>let*</37> <variable|-38>left</38> = <enumMember|-39>Some</39> <number|-40>1</40>
-      <operator|-41>and*</41> <variable|-42>right</42> = <enumMember|-43>Some</43> <number|-44>2</44> in
-      <enumMember|-45>Some</45> (<variable|-46>left</46> <operator|-47>+</47> <variable|-48>right</48>)
+      let* <variable|-37>left</37> = <enumMember|-38>Some</38> <number|-39>1</39>
+      and* <variable|-40>right</40> = <enumMember|-41>Some</41> <number|-42>2</42> in
+      <enumMember|-43>Some</43> (<variable|-44>left</44> <operator|-45>+</45> <variable|-46>right</46>)
 
-    let <function|definition-49>dereference</49> <parameter|-50>reference</50> = <operator|-51>!</51><parameter|-52>reference</52>
+    let <function|definition-47>dereference</47> <parameter|-48>reference</48> = <operator|-49>!</49><parameter|-50>reference</50>
 
-    let ( <operator|definition-53>~!</53> ) <parameter|-54>value</54> = <parameter|-55>value</55>
-    let <variable|-56>prefixed</56> = <operator|-57>~!</57><number|-58>1</58>
+    let ( <operator|definition-51>~!</51> ) <parameter|-52>value</52> = <parameter|-53>value</53>
+    let <variable|-54>prefixed</54> = <operator|-55>~!</55><number|-56>1</56>
     |}]
 ;;
 
@@ -1347,13 +1347,13 @@ let pair =
     let ( <operator|definition-14>and+</14> ) <parameter|-15>x</15> <parameter|-16>y</16> = <namespace|-17>Option</17>.<function|-18>bind</18> <parameter|-19>x</19> (fun <parameter|-20>x</20> -> <namespace|-21>Option</21>.<function|-22>map</22> (fun <parameter|-23>y</23> -> <parameter|-24>x</24>, <parameter|-25>y</25>) <parameter|-26>y</26>)
 
     let <variable|-27>five</27> =
-      <operator|-28>let*</28> <variable|-29>five</29> = <enumMember|-30>Some</30> <number|-31>5</31> in
-      <enumMember|-32>Some</32> (<variable|-33>five</33> <operator|-34>*</34> <number|-35>2</35>)
+      let* <variable|-28>five</28> = <enumMember|-29>Some</29> <number|-30>5</30> in
+      <enumMember|-31>Some</31> (<variable|-32>five</32> <operator|-33>*</33> <number|-34>2</34>)
 
-    let <variable|-36>pair</36> =
-      <operator|-37>let+</37> <variable|-38>x</38> = <enumMember|-39>Some</39> <number|-40>1</40>
-      <operator|-41>and+</41> <variable|-42>y</42> = <enumMember|-43>Some</43> <number|-44>2</44> in
-      <variable|-45>x</45> <operator|-46>+</46> <variable|-47>y</47>
+    let <variable|-35>pair</35> =
+      let+ <variable|-36>x</36> = <enumMember|-37>Some</37> <number|-38>1</38>
+      and+ <variable|-39>y</39> = <enumMember|-40>Some</40> <number|-41>2</41> in
+      <variable|-42>x</42> <operator|-43>+</43> <variable|-44>y</44>
     |}]
 ;;
 

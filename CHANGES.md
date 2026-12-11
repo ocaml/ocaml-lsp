@@ -13,6 +13,9 @@
   diagnostic, using the compiler's report if it has one. Any other exception is
   published as a single error diagnostic on the first line. An exception
   while handling a dune RPC update no longer disconnects from dune.
+- Stop emitting `operator` semantic tokens for binding operators such as `let*`
+  and `and+` in let-syntax, so that clients highlight them as keywords again.
+  (#2257, fixes #2238, @KushagraGupta02)
 
 # 1.28.1
 
