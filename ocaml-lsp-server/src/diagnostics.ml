@@ -74,9 +74,16 @@ let equal_message =
     | Exit -> false
 ;;
 
+type merlin_diagnostics =
+  { version : int option
+    (** The version the diagnostics were computed from, if the client supports it *)
+  ; diagnostics : Diagnostic.t list
+  }
+
 type t =
   { dune : (Dune.t, (Drpc.Diagnostic.Id.t, Uri.t * Diagnostic.t) Hashtbl.t) Hashtbl.t
-  ; merlin : (Uri.t, Diagnostic.t list) Hashtbl.t
+  ; merlin : (Uri.t, merlin_diagnostics) Hashtbl.t
+  ; publisher : Diagnostics_publisher.t
   ; send : PublishDiagnosticsParams.t list -> unit Fiber.t
   ; mutable dirty_uris : (Uri.t, Uri.comparator_witness) Set.t
   ; related_information : bool
@@ -97,8 +104,10 @@ let create
   let tags =
     Capabilities.publish_diagnostics_tag_support capabilities |> Option.value ~default:[]
   in
+  let version_support = Capabilities.publish_diagnostics_version_support capabilities in
   { dune = Hashtbl.create (module Dune)
   ; merlin = Hashtbl.create (module Uri)
+  ; publisher = Diagnostics_publisher.create ~version_support
   ; dirty_uris = Set.empty (module Uri)
   ; send
   ; related_information
@@ -168,7 +177,11 @@ let send t which =
     in
     let pending = Hashtbl.create (module Uri) in
     Set.iter dirty_uris ~f:(fun uri ->
-      let diagnostics = Hashtbl.find_multi t.merlin uri in
+      let diagnostics =
+        match Hashtbl.find t.merlin uri with
+        | None -> []
+        | Some { diagnostics; version = _ } -> diagnostics
+      in
       Hashtbl.set pending ~key:uri ~data:(range_map_of_diagnostics diagnostics));
     let set_dune_source =
       let annotate_dune_pid = Hashtbl.length t.dune > 1 in
@@ -193,16 +206,19 @@ let send t which =
         | `One uri -> Set.remove t.dirty_uris uri);
     Hashtbl.fold pending ~init:[] ~f:(fun ~key:uri ~data:diagnostics acc ->
       let diagnostics = diagnostics_of_range_map diagnostics in
-      (* we don't include a version because some of the diagnostics might
-         come from dune which reads from the file system and not from the
-         editor's view *)
-      PublishDiagnosticsParams.create ~uri ~diagnostics () :: acc)
+      (* [version] is the one the merlin diagnostics were computed from. The dune ones
+         are read from the file system, so may not match it. *)
+      let version =
+        Option.bind (Hashtbl.find t.merlin uri) ~f:(fun { version; diagnostics = _ } ->
+          version)
+      in
+      PublishDiagnosticsParams.create ?version ~uri ~diagnostics () :: acc)
     |> t.send)
 ;;
 
-let set_merlin t uri diagnostics =
+let set_merlin t uri merlin_diagnostics =
   t.dirty_uris <- Set.add t.dirty_uris uri;
-  Hashtbl.set t.merlin ~key:uri ~data:diagnostics
+  Hashtbl.set t.merlin ~key:uri ~data:merlin_diagnostics
 ;;
 
 let set_dune t dune id uri diagnostics =
@@ -222,7 +238,15 @@ let remove_dune t dune diagnostic =
       t.dirty_uris <- Set.add t.dirty_uris uri))
 ;;
 
-let remove_merlin t uri =
+let document_updated t doc =
+  Diagnostics_publisher.set_current
+    t.publisher
+    (Document.uri doc)
+    (Diagnostics_publisher.Stamp.of_document doc)
+;;
+
+let document_closed t uri =
+  Diagnostics_publisher.remove t.publisher uri;
   t.dirty_uris <- Set.add t.dirty_uris uri;
   Hashtbl.remove t.merlin uri
 ;;
@@ -431,11 +455,54 @@ let compute_merlin_diagnostics diagnostics merlin =
   all_diagnostics
 ;;
 
-let merlin_diagnostics diagnostics merlin =
+let ocamlmerlin_reason = "ocamlmerlin-reason"
+
+(* [None] if merlin diagnostics aren't supported for [doc]. *)
+let merlin_diagnostics_query t doc =
+  match Document.kind doc with
+  | `Other -> None
+  | `Merlin merlin ->
+    (match Document.syntax doc with
+     | Dune | Cram | Menhir | Ocamllex -> None
+     | Reason when Option.is_none (Bin.which ocamlmerlin_reason) ->
+       let no_reason_merlin =
+         let message =
+           `String
+             (sprintf "Could not detect %s. Please install reason" ocamlmerlin_reason)
+         in
+         Diagnostic.create ~source:ocamllsp_source ~range:Range.first_line ~message ()
+       in
+       Some (fun () -> Fiber.return [ no_reason_merlin ])
+     | Reason | Ocaml | Mlx -> Some (fun () -> compute_merlin_diagnostics t merlin))
+;;
+
+let update_merlin_diagnostics t doc =
   let open Fiber.O in
-  let uri = Document.Merlin.to_doc merlin |> Document.uri in
-  let+ all_diagnostics = compute_merlin_diagnostics diagnostics merlin in
-  set_merlin diagnostics uri all_diagnostics
+  let uri = Document.uri doc in
+  let query_and_tracker =
+    let open Option.O in
+    let* query = merlin_diagnostics_query t doc in
+    let+ computation_tracker =
+      Diagnostics_publisher.create_computation_tracker
+        t.publisher
+        uri
+        (Diagnostics_publisher.Stamp.of_document doc)
+    in
+    query, computation_tracker
+  in
+  match query_and_tracker with
+  | None ->
+    (* Merlin diagnostics aren't supported for [doc], or would be dropped anyway *)
+    Fiber.return ()
+  | Some (query, computation_tracker) ->
+    let* diagnostics = query () in
+    (match
+       Diagnostics_publisher.get_computation_decision t.publisher computation_tracker
+     with
+     | Drop -> Fiber.return ()
+     | Publish { version } ->
+       set_merlin t uri { version; diagnostics };
+       send t (`One uri))
 ;;
 
 let set_report_dune_diagnostics t ~report_dune_diagnostics =

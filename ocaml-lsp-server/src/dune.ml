@@ -394,10 +394,7 @@ end = struct
                  | Failed | Interrupted | Success ->
                    let* () =
                      Document_store.parallel_iter document_store ~f:(fun doc ->
-                       match Document.kind doc with
-                       | `Other -> Fiber.return ()
-                       | `Merlin merlin ->
-                         Diagnostics.merlin_diagnostics diagnostics merlin)
+                       Diagnostics.update_merlin_diagnostics diagnostics doc)
                    in
                    Diagnostics.send diagnostics `All
                  | _ -> Fiber.return ())

@@ -146,6 +146,11 @@ let publish_diagnostics_data_support (t : t) =
   |> Option.value ~default:false
 ;;
 
+let publish_diagnostics_version_support (t : t) =
+  Option.bind (publish_diagnostics t) (fun pd -> pd.versionSupport)
+  |> Option.value ~default:false
+;;
+
 (* Text document synchronization *)
 
 let text_document_sync_dynamic_registration (t : t) =
