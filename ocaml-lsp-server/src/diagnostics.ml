@@ -200,33 +200,31 @@ let send t which =
     |> t.send)
 ;;
 
-let set t what =
-  let uri =
-    match what with
-    | `Dune (_, _, uri, _) -> uri
-    | `Merlin (uri, _) -> uri
-  in
+let set_merlin t uri diagnostics =
   t.dirty_uris <- Set.add t.dirty_uris uri;
-  match what with
-  | `Merlin (uri, diagnostics) -> Hashtbl.set t.merlin ~key:uri ~data:diagnostics
-  | `Dune (dune, id, uri, diagnostics) ->
-    let dune_table =
-      Hashtbl.find_or_add t.dune dune ~default:(fun _ -> Hashtbl.create (module Id))
-    in
-    Hashtbl.set dune_table ~key:id ~data:(uri, diagnostics)
+  Hashtbl.set t.merlin ~key:uri ~data:diagnostics
 ;;
 
-let remove t = function
-  | `Dune (dune, diagnostic) ->
-    Hashtbl.find t.dune dune
-    |> Option.iter ~f:(fun dune ->
-      Hashtbl.find dune diagnostic
-      |> Option.iter ~f:(fun (uri, _) ->
-        Hashtbl.remove dune diagnostic;
-        t.dirty_uris <- Set.add t.dirty_uris uri))
-  | `Merlin uri ->
-    t.dirty_uris <- Set.add t.dirty_uris uri;
-    Hashtbl.remove t.merlin uri
+let set_dune t dune id uri diagnostics =
+  t.dirty_uris <- Set.add t.dirty_uris uri;
+  let dune_table =
+    Hashtbl.find_or_add t.dune dune ~default:(fun _ -> Hashtbl.create (module Id))
+  in
+  Hashtbl.set dune_table ~key:id ~data:(uri, diagnostics)
+;;
+
+let remove_dune t dune diagnostic =
+  Hashtbl.find t.dune dune
+  |> Option.iter ~f:(fun dune ->
+    Hashtbl.find dune diagnostic
+    |> Option.iter ~f:(fun (uri, _) ->
+      Hashtbl.remove dune diagnostic;
+      t.dirty_uris <- Set.add t.dirty_uris uri))
+;;
+
+let remove_merlin t uri =
+  t.dirty_uris <- Set.add t.dirty_uris uri;
+  Hashtbl.remove t.merlin uri
 ;;
 
 let disconnect t dune =
@@ -437,7 +435,7 @@ let merlin_diagnostics diagnostics merlin =
   let open Fiber.O in
   let uri = Document.Merlin.to_doc merlin |> Document.uri in
   let+ all_diagnostics = compute_merlin_diagnostics diagnostics merlin in
-  set diagnostics (`Merlin (uri, all_diagnostics))
+  set_merlin diagnostics uri all_diagnostics
 ;;
 
 let set_report_dune_diagnostics t ~report_dune_diagnostics =

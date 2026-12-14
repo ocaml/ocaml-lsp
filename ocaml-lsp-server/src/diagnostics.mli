@@ -20,14 +20,10 @@ module Dune : sig
   val gen : Pid.t -> t
 end
 
-val set
-  :  t
-  -> [ `Dune of Dune.t * Drpc.Diagnostic.Id.t * Uri.t * Diagnostic.t
-     | `Merlin of Uri.t * Diagnostic.t list
-     ]
-  -> unit
-
-val remove : t -> [ `Dune of Dune.t * Drpc.Diagnostic.Id.t | `Merlin of Uri.t ] -> unit
+val set_dune : t -> Dune.t -> Drpc.Diagnostic.Id.t -> Uri.t -> Diagnostic.t -> unit
+val remove_dune : t -> Dune.t -> Drpc.Diagnostic.Id.t -> unit
+val set_merlin : t -> Uri.t -> Diagnostic.t list -> unit
+val remove_merlin : t -> Uri.t -> unit
 val disconnect : t -> Dune.t -> unit
 
 val tags_of_message

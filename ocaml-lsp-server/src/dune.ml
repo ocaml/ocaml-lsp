@@ -431,13 +431,10 @@ end = struct
                  | Remove _ -> Remove)
             in
             (match ev with
-             | Remove _ ->
-               Diagnostics.remove diagnostics (`Dune (running.diagnostics_id, id))
+             | Remove _ -> Diagnostics.remove_dune diagnostics running.diagnostics_id id
              | Add diagnostic ->
                let uri, diagnostic = lsp_of_dune t diagnostic in
-               Diagnostics.set
-                 diagnostics
-                 (`Dune (running.diagnostics_id, id, uri, diagnostic)));
+               Diagnostics.set_dune diagnostics running.diagnostics_id id uri diagnostic);
             promotions)
       in
       let add, remove = Promotion_tracker.diff previous promotions in

@@ -232,7 +232,7 @@ let set_diagnostics detached diagnostics doc =
            ~message
            ()
        in
-       Diagnostics.set diagnostics (`Merlin (uri, [ no_reason_merlin ]));
+       Diagnostics.set_merlin diagnostics uri [ no_reason_merlin ];
        async (fun () -> Diagnostics.send diagnostics (`One uri))
      | Reason | Ocaml | Mlx ->
        async (fun () ->
@@ -862,7 +862,7 @@ let on_notification server (notification : Client_notification.t) : State.t Fibe
     state
   | TextDocumentDidClose { textDocument = { uri } } ->
     let+ () =
-      Diagnostics.remove (State.diagnostics state) (`Merlin uri);
+      Diagnostics.remove_merlin (State.diagnostics state) uri;
       let* () = Document_store.close_document store uri in
       task_if_running state.detached ~f:(fun () ->
         Diagnostics.send (State.diagnostics state) (`One uri))
