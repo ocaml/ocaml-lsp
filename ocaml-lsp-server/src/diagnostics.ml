@@ -426,6 +426,25 @@ let compute_merlin_diagnostics diagnostics merlin =
                error)
         in
         [ create_diagnostic ~range:Range.first_line ~message () ]
+      | exception exn ->
+        (* E.g. the compiler failing to load a dependency's interface, or an assertion
+           failure while typechecking: report it, using the compiler's error printer if
+           it knows the exception. *)
+        let diagnostic =
+          match Loc.error_of_exn exn with
+          | Some (`Ok error) -> error_to_diagnostics ~diagnostics ~merlin error
+          | None | Some `Already_displayed ->
+            create_diagnostic
+              ~range:Range.first_line
+              ~severity:DiagnosticSeverity.Error
+              ~message:
+                (`String
+                    (sprintf
+                       "Merlin raised an exception while checking this file:\n%s"
+                       (Printexc.to_string exn)))
+              ()
+        in
+        [ diagnostic ]
       | errors ->
         let merlin_diagnostics =
           List.rev_map errors ~f:(error_to_diagnostics ~diagnostics ~merlin)
@@ -476,6 +495,32 @@ let merlin_diagnostics_query t doc =
      | Reason | Ocaml | Mlx -> Some (fun () -> compute_merlin_diagnostics t merlin))
 ;;
 
+(** A single diagnostic on the first line reporting that computing diagnostics raised
+    [exns], so that the failure is visible to the user and replaces the diagnostics for
+    older text. *)
+let diagnostic_of_exns exns =
+  let exns =
+    List.map exns ~f:(fun (exn : Exn_with_backtrace.t) -> Printexc.to_string exn.exn)
+    |> String.concat ~sep:"\n"
+  in
+  Diagnostic.create
+    ~source:ocamllsp_source
+    ~range:Range.first_line
+    ~severity:DiagnosticSeverity.Error
+    ~message:
+      (`String (sprintf "Merlin raised an exception while computing diagnostics: %s" exns))
+    ()
+;;
+
+(** Runs [query], reporting any exception it raises as a diagnostic. *)
+let run_merlin_diagnostics_query query =
+  let open Fiber.O in
+  let+ result = Fiber.collect_errors query in
+  match result with
+  | Ok diagnostics -> diagnostics
+  | Error exns -> [ diagnostic_of_exns exns ]
+;;
+
 let update_merlin_diagnostics t doc =
   let open Fiber.O in
   let uri = Document.uri doc in
@@ -495,7 +540,7 @@ let update_merlin_diagnostics t doc =
     (* Merlin diagnostics aren't supported for [doc], or would be dropped anyway *)
     Fiber.return ()
   | Some (query, computation_tracker) ->
-    let* diagnostics = query () in
+    let* diagnostics = run_merlin_diagnostics_query query in
     (match
        Diagnostics_publisher.get_computation_decision t.publisher computation_tracker
      with
