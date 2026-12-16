@@ -97,6 +97,10 @@ val publish_diagnostics_tag_support : t -> DiagnosticTag.t list option
 (** Whether the client supports the data field of diagnostics. *)
 val publish_diagnostics_data_support : t -> bool
 
+(** Whether the client interprets the version of the document that published diagnostics
+    were computed from. *)
+val publish_diagnostics_version_support : t -> bool
+
 (* Text document synchronization *)
 
 (** Whether the client supports dynamic registration of text document

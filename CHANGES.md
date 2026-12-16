@@ -3,6 +3,16 @@
 ## Fixes
 
 - Build the Dune RPC test fixtures with both Dune 3.24 and 3.25. (#2253, @smorimoto)
+- Never publish stale merlin diagnostics: results computed for an older version of a
+  document, or finishing after it was closed or reopened, or after a more recent
+  computation for the same version, are dropped. Diagnostics now carry the version they
+  were computed from for clients that advertise `publishDiagnostics.versionSupport`.
+- Report exceptions raised while computing merlin diagnostics instead of silently
+  leaving the previous diagnostics in place. An exception from merlin's errors query,
+  e.g. the compiler failing to load a dependency's interface, is reported as a
+  diagnostic, using the compiler's report if it has one. Any other exception is
+  published as a single error diagnostic on the first line. An exception
+  while handling a dune RPC update no longer disconnects from dune.
 
 # 1.28.1
 

@@ -194,8 +194,22 @@ end = struct
   ;;
 end
 
+module Open_id = struct
+  type t = int
+
+  let prev = ref 0
+
+  let create () =
+    Int.incr prev;
+    !prev
+  ;;
+
+  let equal = Int.equal
+end
+
 type merlin =
   { tdoc : Text_document.t
+  ; open_id : Open_id.t
   ; pipeline : Single_pipeline.t
   ; timer : Lev_fiber.Timer.Wheel.task
   ; merlin_config : Merlin_config.t
@@ -211,20 +225,30 @@ module Dune = struct
 end
 
 type t =
-  | Dune of Dune.t
+  | Dune of
+      { tdoc : Dune.t
+      ; open_id : Open_id.t
+      }
   | Other of
       { tdoc : Text_document.t
+      ; open_id : Open_id.t
       ; syntax : Syntax.t
       }
   | Merlin of merlin
 
 let text_document = function
-  | Dune d -> d
+  | Dune d -> d.tdoc
   | Other d -> d.tdoc
   | Merlin m -> m.tdoc
 ;;
 
 let uri t = Text_document.documentUri (text_document t)
+
+let open_id = function
+  | Dune d -> d.open_id
+  | Other d -> d.open_id
+  | Merlin m -> m.open_id
+;;
 
 let syntax = function
   | Dune _ -> Syntax.Dune
@@ -236,7 +260,7 @@ let text t = Text_document.text (text_document t)
 let source t = Msource.make (text t)
 let version t = Text_document.version (text_document t)
 
-let make_merlin wheel merlin_db pipeline tdoc syntax =
+let make_merlin wheel merlin_db pipeline tdoc syntax ~open_id =
   let* timer = Lev_fiber.Timer.Wheel.task wheel in
   let uri = Text_document.documentUri tdoc in
   let merlin_config = Merlin_config.DB.get merlin_db uri in
@@ -267,17 +291,18 @@ let make_merlin wheel merlin_db pipeline tdoc syntax =
     | Some _ as k -> k
     | None -> Kind.of_fname_opt path
   in
-  Fiber.return (Merlin { merlin_config; tdoc; pipeline; timer; syntax; kind })
+  Fiber.return (Merlin { merlin_config; tdoc; open_id; pipeline; timer; syntax; kind })
 ;;
 
 let make wheel config pipeline (doc : DidOpenTextDocumentParams.t) ~position_encoding =
   Fiber.of_thunk (fun () ->
     let tdoc = Text_document.make ~position_encoding doc in
     let syntax = Syntax.of_text_document tdoc in
+    let open_id = Open_id.create () in
     match syntax with
-    | Ocaml | Reason | Mlx -> make_merlin wheel config pipeline tdoc syntax
-    | Dune -> Fiber.return (Dune tdoc)
-    | Ocamllex | Menhir | Cram -> Fiber.return (Other { tdoc; syntax }))
+    | Ocaml | Reason | Mlx -> make_merlin wheel config pipeline tdoc syntax ~open_id
+    | Dune -> Fiber.return (Dune { tdoc; open_id })
+    | Ocamllex | Menhir | Cram -> Fiber.return (Other { tdoc; open_id; syntax }))
 ;;
 
 let make_from_file wheel config pipeline uri ~position_encoding =
@@ -322,13 +347,13 @@ let update_text ?version t changes =
     t
   | tdoc ->
     (match t with
-     | Dune _ -> Dune tdoc
+     | Dune d -> Dune { d with tdoc }
      | Other o -> Other { o with tdoc }
      | Merlin t -> Merlin { t with tdoc })
 ;;
 
 let dune = function
-  | Dune d -> Some d
+  | Dune d -> Some d.tdoc
   | Other _ | Merlin _ -> None
 ;;
 

@@ -1,6 +1,7 @@
 (library
  (modules
   destruct_line_quickcheck_tests
+  diagnostics_publisher_tests
   dune_tests
   ocaml_lsp_tests
   position_prefix_tests

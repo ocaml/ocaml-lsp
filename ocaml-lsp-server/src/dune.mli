@@ -34,4 +34,10 @@ module For_tests : sig
     -> cleanup:(unit -> unit Fiber.t)
     -> on_error:(Exn_with_backtrace.t -> unit Fiber.t)
     -> unit Fiber.t
+
+  val iter_updates
+    :  next:(unit -> 'a option Fiber.t)
+    -> f:('a -> unit Fiber.t)
+    -> on_error:(Exn_with_backtrace.t list -> unit)
+    -> unit Fiber.t
 end
