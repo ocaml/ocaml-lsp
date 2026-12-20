@@ -21,11 +21,11 @@
     "merlin": {
       "flake": false,
       "locked": {
-        "lastModified": 1796112179,
-        "narHash": "sha256-Vm4dxdJAjOdGqJf5AaQMGz0NV2NTcjxu6qMlErmf/2M=",
+        "lastModified": 1796900702,
+        "narHash": "sha256-O5jq1fiZxpL4fRMbMUUxmDNFRmtoZs8GszK9S44YY2c=",
         "owner": "ocaml",
         "repo": "merlin",
-        "rev": "6eb9e16f334b0b21f3bc906ec3f5a6339c85dede",
+        "rev": "06e843c5732ea47530d067702fefe219dea6b263",
         "type": "github"
       },
       "original": {
@@ -36,11 +36,11 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1796514198,
-        "narHash": "sha256-GJpCdzFA7cqIW4QpUp12M+RE0MFCin+kZFlSn9qOgHY=",
+        "lastModified": 1797723657,
+        "narHash": "sha256-DxkVXvfd7yZbZ+QUQVgS3v2b5tHn/g+nzlItcotVIGk=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "9c62472b7e495ef6a80b4b02af8623b024804a93",
+        "rev": "dc6eb5a19163df62e08ae518a251dd1142e55347",
         "type": "github"
       },
       "original": {
@@ -56,11 +56,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796494764,
-        "narHash": "sha256-Wc1GD4DlIaMX/IvokbPM6hslpGk7pHWA5x1fS6VmvOc=",
+        "lastModified": 1797722149,
+        "narHash": "sha256-3gm94hkbwqUHTn7T0oC3tc3KnJY8J5dgH3bvYGFXRHg=",
         "owner": "nix-ocaml",
         "repo": "nix-overlays",
-        "rev": "2825fd9d7effdf07e03f27462055d2588a3b3a41",
+        "rev": "5f78cbd1e6ec5fd8692df1506c7b3dcfa022030e",
         "type": "github"
       },
       "original": {
