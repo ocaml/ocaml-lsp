@@ -22,7 +22,7 @@ let check_typeable_context pipeline pos_start =
     | Some x -> `Valid (loc, x)
     | None -> `Invalid
   in
-  match Mbrowse.enclosing pos_start [ browse ] with
+  match Mbrowse.enclosing pos_start browse with
   | (_, Pattern { pat_desc = Tpat_var _; _ })
     :: (_, Value_binding { vb_expr = { exp_desc = Texp_function _; _ }; _ })
     :: _ -> `Invalid

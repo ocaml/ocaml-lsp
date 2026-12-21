@@ -49,7 +49,7 @@ let on_request ~params state =
           let typer = Mpipeline.typer_result pipeline in
           let pos = Mpipeline.get_lexing_pos pipeline pos in
           let enclosing_nodes (* from smallest node to largest *) =
-            Mbrowse.enclosing pos [ Mbrowse.of_typedtree (Mtyper.get_typedtree typer) ]
+            Mbrowse.enclosing pos (Mbrowse.of_typedtree (Mtyper.get_typedtree typer))
           in
           let loc_of_structure_item { Typedtree.str_loc; _ } = str_loc in
           let find_fst_structure_item_or_structure = function
