@@ -68,4 +68,10 @@ build: [
   ]
 ]
 
+# Remove me when releasing. Don't forget!
+pin-depends: [
+  [ "merlin-lib.5.7-504" "git+https://github.com/panglesd/merlin.git#browse-parsetree" ]
+  [ "ocaml-index.5.7-504" "git+https://github.com/panglesd/merlin.git#browse-parsetree" ]
+]
+
 x-maintenance-intent: [ "(latest)" ]
