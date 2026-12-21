@@ -12,7 +12,7 @@ let type_path_at_position doc position =
       let browse =
         Mpipeline.typer_result pipeline |> Mtyper.get_typedtree |> Mbrowse.of_typedtree
       in
-      Mbrowse.enclosing position [ browse ]
+      Mbrowse.enclosing position browse
     in
     match
       List.find_map enclosing ~f:(fun (_, (node : Browse_raw.node)) ->

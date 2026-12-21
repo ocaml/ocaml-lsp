@@ -16,7 +16,7 @@ let check_typeable_context pipeline pos_start =
     | _ -> false
   in
   let is_valid p extras = if List.exists ~f:p extras then `Invalid else `Valid in
-  match Mbrowse.enclosing pos_start [ browse ] with
+  match Mbrowse.enclosing pos_start browse with
   | (_, Pattern { pat_desc = Tpat_var _; _ })
     :: (_, Value_binding { vb_expr = { exp_desc = Texp_function _; _ }; _ })
     :: _ -> `Invalid

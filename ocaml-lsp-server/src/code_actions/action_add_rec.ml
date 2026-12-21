@@ -19,7 +19,7 @@ let has_missing_rec pipeline pos_start =
   (* Find most enclosing nonrecursive let binding that binds ident *)
   let typer = Mpipeline.typer_result pipeline in
   let browse = Mbrowse.of_typedtree (Mtyper.get_typedtree typer) in
-  Mbrowse.enclosing (Mpipeline.get_lexing_pos pipeline pos_start) [ browse ]
+  Mbrowse.enclosing (Mpipeline.get_lexing_pos pipeline pos_start) browse
   |> List.find_map ~f:(function
     | _, Browse_raw.Structure_item ({ str_desc = Tstr_value (Nonrecursive, bound); _ }, _)
     | _, Browse_raw.Expression { exp_desc = Texp_let (Nonrecursive, bound, _); _ } ->

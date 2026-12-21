@@ -23,7 +23,7 @@ let code_action pipeline doc (params : CodeActionParams.t) =
           Mtyper.get_typedtree typer
         in
         let pos = Mpipeline.get_lexing_pos pipeline pos in
-        Mbrowse.enclosing pos [ Mbrowse.of_typedtree typedtree ]
+        Mbrowse.enclosing pos (Mbrowse.of_typedtree typedtree)
       in
       if not (Merlin_analysis.Typed_hole.is_a_hole structures)
       then None

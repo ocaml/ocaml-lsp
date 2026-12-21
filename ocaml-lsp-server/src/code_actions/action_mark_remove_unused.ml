@@ -83,7 +83,7 @@ let enclosing_pos pipeline pos =
   let browse =
     Mpipeline.typer_result pipeline |> Mtyper.get_typedtree |> Mbrowse.of_typedtree
   in
-  Mbrowse.enclosing (Mpipeline.get_lexing_pos pipeline @@ Position.logical pos) [ browse ]
+  Mbrowse.enclosing (Mpipeline.get_lexing_pos pipeline @@ Position.logical pos) browse
 ;;
 
 (* `name` is an unused binding. `contexts` is a list of Mbrowse.t enclosing an
